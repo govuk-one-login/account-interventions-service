@@ -82,6 +82,7 @@ function buildExtensions(
       trigger_event_id: txMAIngressEvent.event_id,
       ...(txMAIngressEvent.event_name === TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION &&
         txMAIngressEvent.extensions.intervention),
+      ...buildGroupingAttributes(txMAIngressEvent),
       description: userLedActionList.includes(ingressEventName)
         ? 'USER_LED_ACTION'
         : stateEngineOutput.interventionName,
@@ -96,6 +97,23 @@ function buildExtensions(
     trigger_event_id: txMAIngressEvent.event_id,
     ...(txMAIngressEvent.event_name === TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION &&
       txMAIngressEvent.extensions.intervention),
+    ...buildGroupingAttributes(txMAIngressEvent),
+  };
+}
+
+/**
+ * Helper function to pass the Subject Group and Bulk Operation data of a TICF_ACCOUNT_INTERVENTION through unchanged
+ * @param txMAIngressEvent - Original event received from TxMA
+ * @returns - an object with only the attributes the ingress event has, otherwise an empty object
+ */
+function buildGroupingAttributes(
+  txMAIngressEvent: InterventionEventMessage,
+): Pick<AisEventIgnoredStaleBasicExtensions, 'bulk_operation' | 'subject_groups'> {
+  if (txMAIngressEvent.event_name !== TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION) return {};
+  const { bulk_operation, subject_groups } = txMAIngressEvent.extensions;
+  return {
+    ...(bulk_operation !== undefined && { bulk_operation }),
+    ...(subject_groups !== undefined && { subject_groups }),
   };
 }
 

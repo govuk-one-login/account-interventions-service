@@ -95,6 +95,123 @@ describe('validateEventAgainstSchema', () => {
     });
   });
 
+  describe('TICF_ACCOUNT_INTERVENTION subject_groups', () => {
+    const validSubjectGroups = [
+      {
+        count_type: 'estimate',
+        provider_id: 'account.gov.uk',
+        unique_account_count: 800,
+        uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e',
+      },
+      {
+        count_type: 'actual',
+        provider_id: 'account.gov.uk',
+        unique_account_count: 200,
+        uri: 'urn:fdc:account.gov.uk:2022:72sVlB2nsNU7mcLZYhYw-8e6b045-0bda-4818',
+      },
+    ];
+
+    const buildTicfEvent = (subjectGroups?: unknown) => ({
+      event_timestamp_ms: timestamp.milliseconds - 5000,
+      component_id: 'TICF_FAI',
+      timestamp: timestamp.seconds - 5,
+      user: { user_id: 'abc' },
+      event_name: TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION,
+      event_id: '123',
+      extensions: {
+        intervention: { intervention_code: '01', intervention_reason: 'reason' },
+        ...(subjectGroups !== undefined && { subject_groups: subjectGroups }),
+      },
+    });
+
+    it('keeps valid subject groups on the validated event and passes catalogue validation', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent(validSubjectGroups));
+
+      expect(result).toMatchObject({ extensions: { subject_groups: validSubjectGroups } });
+      expect(addMetric).not.toHaveBeenCalledWith('INVALID_EVENT_RECEIVED_EVENT_CATALOGUE', undefined, undefined, {
+        EVENT_NAME: 'TICF_ACCOUNT_INTERVENTION',
+      });
+    });
+
+    it('accepts an event without subject groups and does not add the key', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent());
+
+      expect(result).not.toHaveProperty('extensions.subject_groups');
+    });
+
+    it('accepts an empty subject groups array', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent([]));
+
+      expect(result).toMatchObject({ extensions: { subject_groups: [] } });
+    });
+
+    it.each([
+      ['an unknown count_type', [{ ...validSubjectGroups[0], count_type: 'guess' }]],
+      ['a non-integer unique_account_count', [{ ...validSubjectGroups[0], unique_account_count: 1.5 }]],
+      ['a string unique_account_count', [{ ...validSubjectGroups[0], unique_account_count: '800' }]],
+      ['a missing uri', [{ count_type: 'estimate', provider_id: 'account.gov.uk', unique_account_count: 800 }]],
+      ['a uri that is not a uri', [{ ...validSubjectGroups[0], uri: 'not a uri' }]],
+      ['a missing provider_id', [{ ...validSubjectGroups[0], provider_id: undefined }]],
+      ['subject groups that are not an array', validSubjectGroups[0]],
+    ])('rejects the event for %s', (_description, subjectGroups) => {
+      expect(() => {
+        validateEventAgainstSchema(buildTicfEvent(subjectGroups));
+      }).toThrow(new ValidationError('Invalid intervention event.'));
+      expect(addMetric).toHaveBeenCalledWith('INVALID_EVENT_RECEIVED');
+    });
+  });
+
+  describe('TICF_ACCOUNT_INTERVENTION bulk_operation', () => {
+    const validBulkOperation = {
+      count_type: 'estimate',
+      id: '0bda-78e6b045-4818-80b2-579d2bd2292e',
+      unique_account_count: 500,
+    };
+
+    const buildTicfEvent = (bulkOperation?: unknown) => ({
+      event_timestamp_ms: timestamp.milliseconds - 5000,
+      component_id: 'TICF_FAI',
+      timestamp: timestamp.seconds - 5,
+      user: { user_id: 'abc' },
+      event_name: TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION,
+      event_id: '123',
+      extensions: {
+        intervention: { intervention_code: '01', intervention_reason: 'reason' },
+        ...(bulkOperation !== undefined && { bulk_operation: bulkOperation }),
+      },
+    });
+
+    it('keeps a valid bulk operation on the validated event and passes catalogue validation', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent(validBulkOperation));
+
+      expect(result).toMatchObject({ extensions: { bulk_operation: validBulkOperation } });
+      expect(addMetric).not.toHaveBeenCalledWith('INVALID_EVENT_RECEIVED_EVENT_CATALOGUE', undefined, undefined, {
+        EVENT_NAME: 'TICF_ACCOUNT_INTERVENTION',
+      });
+    });
+
+    it('accepts an event without a bulk operation and does not add the key', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent());
+
+      expect(result).not.toHaveProperty('extensions.bulk_operation');
+    });
+
+    it.each([
+      ['an unknown count_type', { ...validBulkOperation, count_type: 'guess' }],
+      ['a non-integer unique_account_count', { ...validBulkOperation, unique_account_count: 1.5 }],
+      ['a string unique_account_count', { ...validBulkOperation, unique_account_count: '500' }],
+      ['a numeric id', { ...validBulkOperation, id: 123 }],
+      ['a missing id', { count_type: 'estimate', unique_account_count: 500 }],
+      ['a missing count_type', { id: validBulkOperation.id, unique_account_count: 500 }],
+      ['a bulk operation that is an array', [validBulkOperation]],
+    ])('rejects the event for %s', (_description, bulkOperation) => {
+      expect(() => {
+        validateEventAgainstSchema(buildTicfEvent(bulkOperation));
+      }).toThrow(new ValidationError('Invalid intervention event.'));
+      expect(addMetric).toHaveBeenCalledWith('INVALID_EVENT_RECEIVED');
+    });
+  });
+
   it('Send metric for event that fails event catalogue validation', () => {
     const TxMAEvent = {
       event_timestamp_ms: timestamp.milliseconds - 5000,

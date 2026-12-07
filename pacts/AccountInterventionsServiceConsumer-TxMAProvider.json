@@ -5,7 +5,9 @@
   "messages": [
     {
       "contents": {
+        "component_id": "",
         "event_name": "TICF_ACCOUNT_INTERVENTION",
+        "event_timestamp_ms": 1705318190000,
         "extensions": {
           "intervention": {
             "intervention_code": "01",
@@ -20,6 +22,14 @@
       "description": "a valid intervention event",
       "matchingRules": {
         "body": {
+          "$.event_timestamp_ms": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
           "$.extensions.intervention.intervention_code": {
             "combine": "AND",
             "matchers": [
@@ -66,7 +76,151 @@
     },
     {
       "contents": {
+        "component_id": "",
+        "event_name": "TICF_ACCOUNT_INTERVENTION",
+        "event_timestamp_ms": 1705318190000,
+        "extensions": {
+          "bulk_operation": {
+            "count_type": "estimate",
+            "id": "0bda-78e6b045-4818-80b2-579d2bd2292e",
+            "unique_account_count": 500
+          },
+          "intervention": {
+            "intervention_code": "01",
+            "intervention_reason": "a reason for the intervention"
+          },
+          "subject_groups": [
+            {
+              "count_type": "estimate",
+              "provider_id": "account.gov.uk",
+              "unique_account_count": 800,
+              "uri": "urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e"
+            }
+          ]
+        },
+        "timestamp": 1705318190,
+        "user": {
+          "user_id": "urn:fdc:gov.uk:2022:USER_ONE"
+        }
+      },
+      "description": "a valid intervention event with subject groups and a bulk operation",
+      "matchingRules": {
+        "body": {
+          "$.event_timestamp_ms": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.extensions.bulk_operation.count_type": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^(actual|estimate|forecast)$"
+              }
+            ]
+          },
+          "$.extensions.bulk_operation.id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.extensions.bulk_operation.unique_account_count": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.extensions.intervention.intervention_code": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^(01|02|03|04|05|06|07)$"
+              }
+            ]
+          },
+          "$.extensions.intervention.intervention_reason": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.extensions.subject_groups[0].count_type": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^(actual|estimate|forecast)$"
+              }
+            ]
+          },
+          "$.extensions.subject_groups[0].provider_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.extensions.subject_groups[0].unique_account_count": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.extensions.subject_groups[0].uri": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.timestamp": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.user.user_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json"
+      },
+      "providerStates": [
+        {
+          "name": "AIS is healthy"
+        }
+      ]
+    },
+    {
+      "contents": {
+        "component_id": "",
         "event_name": "AUTH_PASSWORD_RESET_SUCCESSFUL",
+        "event_timestamp_ms": 1705318190000,
         "timestamp": 1705318190,
         "user": {
           "user_id": "urn:fdc:gov.uk:2022:USER_ONE"
@@ -80,6 +234,14 @@
             "matchers": [
               {
                 "match": "type"
+              }
+            ]
+          },
+          "$.event_timestamp_ms": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
               }
             ]
           },
@@ -112,7 +274,9 @@
     },
     {
       "contents": {
+        "component_id": "",
         "event_name": "IPV_ACCOUNT_INTERVENTION_END",
+        "event_timestamp_ms": 1705318190000,
         "extensions": {
           "success": true,
           "type": "reprove_identity"
@@ -133,6 +297,14 @@
             "matchers": [
               {
                 "match": "type"
+              }
+            ]
+          },
+          "$.event_timestamp_ms": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
               }
             ]
           },
@@ -205,7 +377,9 @@
     },
     {
       "contents": {
-        "user_id": "urn:fdc:gov.uk:2022:USER_ONE"
+        "user": {
+          "user_id": "urn:fdc:gov.uk:2022:USER_ONE"
+        }
       },
       "description": "a valid intervention event",
       "matchingRules": {
@@ -232,11 +406,11 @@
   ],
   "metadata": {
     "pact-js": {
-      "version": "16.3.0"
+      "version": "17.1.4"
     },
     "pactRust": {
-      "ffi": "0.5.3",
-      "models": "1.3.9"
+      "ffi": "0.5.7",
+      "models": "1.3.15"
     },
     "pactSpecification": {
       "version": "3.0.0"

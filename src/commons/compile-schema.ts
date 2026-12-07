@@ -1,5 +1,6 @@
 import logger from './logger';
 import Ajv2019 from 'ajv/dist/2019';
+import addFormats from 'ajv-formats';
 import { addMetric } from './metrics';
 import { MetricNames } from '../data-types/constants';
 import {
@@ -34,6 +35,8 @@ export const addEventMetadataToSchema = (schema: Schema, eventName: string) => (
 
 const ajv2019 = (() => {
   const ajv = new Ajv2019({ allErrors: true });
+  // Catalogue schemas use formats such as "uri"; Ajv throws at compile time for unknown formats
+  addFormats(ajv);
   ajv.addSchema(addEventMetadataToSchema(TICF_ACCOUNT_INTERVENTIONSchema, 'TICF_ACCOUNT_INTERVENTION'));
   ajv.addSchema(addEventMetadataToSchema(AUTH_PASSWORD_RESET_SUCCESSFULSchema, 'AUTH_PASSWORD_RESET_SUCCESSFUL'));
   ajv.addSchema(

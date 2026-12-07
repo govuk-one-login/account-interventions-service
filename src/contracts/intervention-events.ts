@@ -14,6 +14,22 @@ const baseInterventionMessageSchema = z.object({
   }),
 });
 
+// Shared by subject_groups and bulk_operation in the event catalogue
+const countTypeSchema = z.enum(['actual', 'estimate', 'forecast']);
+
+const bulkOperationSchema = z.object({
+  count_type: countTypeSchema,
+  id: z.string(),
+  unique_account_count: z.number().int(),
+});
+
+const subjectGroupSchema = z.object({
+  count_type: countTypeSchema,
+  provider_id: z.string(),
+  unique_account_count: z.number().int(),
+  uri: z.url(),
+});
+
 const ticfAccountInterventionSchema = baseInterventionMessageSchema.safeExtend({
   event_name: z.literal(TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION),
   extensions: z.object({
@@ -24,6 +40,8 @@ const ticfAccountInterventionSchema = baseInterventionMessageSchema.safeExtend({
       originator_reference_id: z.union([z.string(), z.array(z.string())]).optional(),
       requester_id: z.string().optional(),
     }),
+    bulk_operation: bulkOperationSchema.optional(),
+    subject_groups: z.array(subjectGroupSchema).optional(),
   }),
 });
 

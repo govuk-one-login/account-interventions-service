@@ -53,6 +53,43 @@ const ingressEventWithExtraInterventionData = {
   },
 };
 
+const subjectGroups = [
+  {
+    count_type: 'estimate' as const,
+    provider_id: 'account.gov.uk',
+    unique_account_count: 800,
+    uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e',
+  },
+  {
+    count_type: 'actual' as const,
+    provider_id: 'account.gov.uk',
+    unique_account_count: 200,
+    uri: 'urn:fdc:account.gov.uk:2022:72sVlB2nsNU7mcLZYhYw-8e6b045-0bda-4818',
+  },
+];
+
+const ingressEventWithSubjectGroups = {
+  ...ingressInterventionEvent,
+  extensions: {
+    ...ingressInterventionEvent.extensions,
+    subject_groups: subjectGroups,
+  },
+};
+
+const bulkOperation = {
+  count_type: 'estimate' as const,
+  id: '0bda-78e6b045-4818-80b2-579d2bd2292e',
+  unique_account_count: 500,
+};
+
+const ingressEventWithBulkOperation = {
+  ...ingressInterventionEvent,
+  extensions: {
+    ...ingressInterventionEvent.extensions,
+    bulk_operation: bulkOperation,
+  },
+};
+
 const ingressUserActionEvent = {
   event_name: EventsEnum.AUTH_PASSWORD_RESET_SUCCESSFUL as const,
   event_id: '123',
@@ -500,6 +537,238 @@ describe('send-audit-events', () => {
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(logger.debug).toHaveBeenCalledTimes(2);
     expect(sqsMock).toHaveReceivedCommandWith(SendMessageCommand, sqsCommandInput);
+  });
+
+  describe('subject_groups passthrough', () => {
+    const sentExtensions = () => {
+      const [call] = sqsMock.commandCalls(SendMessageCommand);
+      const body = JSON.parse(call?.args[0].input.MessageBody ?? '{}') as { extensions: Record<string, unknown> };
+      return body.extensions;
+    };
+
+    beforeEach(() => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+    });
+
+    it('copies subject_groups from a TICF event onto the extensions when there is state engine output', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressEventWithSubjectGroups,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [Codes.C01],
+          interventionName: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: false },
+        },
+      );
+
+      expect(sentExtensions()).toEqual({
+        trigger_event: 'TICF_ACCOUNT_INTERVENTION',
+        trigger_event_id: '123',
+        intervention_code: '01',
+        intervention_reason: 'reason',
+        subject_groups: subjectGroups,
+        description: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+        allowable_interventions: ['01'],
+        state: State.SUSPENDED,
+      });
+    });
+
+    it('copies subject_groups from a TICF event onto the extensions when there is no state engine output', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressEventWithSubjectGroups,
+        testSqsClient,
+        testQueueUrl,
+      );
+
+      expect(sentExtensions()).toEqual({
+        trigger_event: 'TICF_ACCOUNT_INTERVENTION',
+        trigger_event_id: '123',
+        intervention_code: '01',
+        intervention_reason: 'reason',
+        subject_groups: subjectGroups,
+      });
+    });
+
+    it('copies an empty subject_groups array rather than dropping it', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        {
+          ...ingressInterventionEvent,
+          extensions: { ...ingressInterventionEvent.extensions, subject_groups: [] },
+        },
+        testSqsClient,
+        testQueueUrl,
+      );
+
+      expect(sentExtensions()).toHaveProperty('subject_groups', []);
+    });
+
+    it('omits the subject_groups key when the TICF event has none', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressInterventionEvent,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [Codes.C01],
+          interventionName: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: false },
+        },
+      );
+
+      expect(sentExtensions()).not.toHaveProperty('subject_groups');
+    });
+
+    it('does not add subject_groups for a trigger event that is not a TICF_ACCOUNT_INTERVENTION', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_FORCED_USER_PASSWORD_RESET,
+        ingressUserActionEvent,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [],
+          interventionName: AISInterventionTypes.AIS_FORCED_USER_PASSWORD_RESET,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: true },
+        },
+      );
+
+      expect(sentExtensions()).not.toHaveProperty('subject_groups');
+    });
+  });
+
+  describe('bulk_operation passthrough', () => {
+    const sentExtensions = () => {
+      const [call] = sqsMock.commandCalls(SendMessageCommand);
+      const body = JSON.parse(call?.args[0].input.MessageBody ?? '{}') as { extensions: Record<string, unknown> };
+      return body.extensions;
+    };
+
+    const suspendedStateOutput = {
+      nextAllowableInterventions: [Codes.C01],
+      interventionName: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+      stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: false },
+    };
+
+    beforeEach(() => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+    });
+
+    it('copies bulk_operation from a TICF event onto the extensions when there is state engine output', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressEventWithBulkOperation,
+        testSqsClient,
+        testQueueUrl,
+        suspendedStateOutput,
+      );
+
+      expect(sentExtensions()).toEqual({
+        trigger_event: 'TICF_ACCOUNT_INTERVENTION',
+        trigger_event_id: '123',
+        intervention_code: '01',
+        intervention_reason: 'reason',
+        bulk_operation: bulkOperation,
+        description: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+        allowable_interventions: ['01'],
+        state: State.SUSPENDED,
+      });
+    });
+
+    it('copies bulk_operation from a TICF event onto the extensions when there is no state engine output', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressEventWithBulkOperation,
+        testSqsClient,
+        testQueueUrl,
+      );
+
+      expect(sentExtensions()).toEqual({
+        trigger_event: 'TICF_ACCOUNT_INTERVENTION',
+        trigger_event_id: '123',
+        intervention_code: '01',
+        intervention_reason: 'reason',
+        bulk_operation: bulkOperation,
+      });
+    });
+
+    it('omits the bulk_operation key when the TICF event has none', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressInterventionEvent,
+        testSqsClient,
+        testQueueUrl,
+        suspendedStateOutput,
+      );
+
+      expect(sentExtensions()).not.toHaveProperty('bulk_operation');
+    });
+
+    it('does not add bulk_operation for a trigger event that is not a TICF_ACCOUNT_INTERVENTION', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_FORCED_USER_PASSWORD_RESET,
+        ingressUserActionEvent,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [],
+          interventionName: AISInterventionTypes.AIS_FORCED_USER_PASSWORD_RESET,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: true },
+        },
+      );
+
+      expect(sentExtensions()).not.toHaveProperty('bulk_operation');
+    });
+
+    it('copies both bulk_operation and subject_groups when the TICF event has both', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        {
+          ...ingressInterventionEvent,
+          extensions: {
+            intervention: {
+              intervention_code: '01',
+              intervention_reason: 'suspend - 01',
+              originating_component_id: 'CMS',
+              originator_reference_id: '1234567',
+              requester_id: '1234567',
+            },
+            bulk_operation: bulkOperation,
+            subject_groups: subjectGroups,
+          },
+        },
+        testSqsClient,
+        testQueueUrl,
+        suspendedStateOutput,
+      );
+
+      expect(sentExtensions()).toEqual({
+        allowable_interventions: ['01'],
+        bulk_operation: bulkOperation,
+        description: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+        intervention_code: '01',
+        intervention_reason: 'suspend - 01',
+        originating_component_id: 'CMS',
+        originator_reference_id: '1234567',
+        requester_id: '1234567',
+        state: State.SUSPENDED,
+        subject_groups: subjectGroups,
+        trigger_event: 'TICF_ACCOUNT_INTERVENTION',
+        trigger_event_id: '123',
+      });
+    });
   });
 
   it('should successfully send the audit event and return a response when an the account is unsuspended', async () => {
