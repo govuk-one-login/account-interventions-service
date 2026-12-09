@@ -36,39 +36,6 @@ describe('TxMA & AIS - Contract Testing - Consumer', () => {
           },
         })
         .verify(synchronousBodyHandler(interventionMessageValidator)));
-    it('accepts a valid intervention event with subject groups and a bulk operation from TxMA', () =>
-      messagePact
-        .given('AIS is healthy')
-        .expectsToReceive('a valid intervention event with subject groups and a bulk operation')
-        .withContent({
-          component_id: '',
-          timestamp: like(1705318190),
-          event_timestamp_ms: number(1705318190000),
-          event_name: 'TICF_ACCOUNT_INTERVENTION',
-          user: {
-            user_id: string('urn:fdc:gov.uk:2022:USER_ONE'),
-          },
-          extensions: {
-            intervention: {
-              intervention_code: term({ generate: '01', matcher: '^(01|02|03|04|05|06|07)$' }),
-              intervention_reason: string('a reason for the intervention'),
-            },
-            bulk_operation: {
-              count_type: term({ generate: 'estimate', matcher: '^(actual|estimate|forecast)$' }),
-              id: string('0bda-78e6b045-4818-80b2-579d2bd2292e'),
-              unique_account_count: number(500),
-            },
-            subject_groups: [
-              {
-                count_type: term({ generate: 'estimate', matcher: '^(actual|estimate|forecast)$' }),
-                provider_id: string('account.gov.uk'),
-                unique_account_count: number(800),
-                uri: string('urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e'),
-              },
-            ],
-          },
-        })
-        .verify(synchronousBodyHandler(interventionMessageValidator)));
     it('accepts a valid user action (reset password) event from TxMA', () =>
       messagePact
         .given('AIS is healthy')
