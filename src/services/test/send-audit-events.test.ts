@@ -731,6 +731,27 @@ describe('send-audit-events', () => {
       expect(sentExtensions()).not.toHaveProperty('bulk_operation');
     });
 
+    it('does not copy grouping attributes to an ignored transition event', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_IGNORED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        {
+          ...ingressInterventionEvent,
+          extensions: {
+            ...ingressInterventionEvent.extensions,
+            bulk_operation: bulkOperation,
+            subject_groups: subjectGroups,
+          },
+        },
+        testSqsClient,
+        testQueueUrl,
+        suspendedStateOutput,
+      );
+
+      expect(sentExtensions()).not.toHaveProperty('bulk_operation');
+      expect(sentExtensions()).not.toHaveProperty('subject_groups');
+    });
+
     it('copies both bulk_operation and subject_groups when the TICF event has both', async () => {
       await sendAuditEvent(
         'AIS_EVENT_TRANSITION_APPLIED',
