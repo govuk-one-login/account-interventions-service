@@ -1,4 +1,5 @@
 import { SendMessageCommand, SendMessageCommandOutput, SQSClient } from '@aws-sdk/client-sqs';
+import type { BulkOperation, SubjectGroup } from '@govuk-one-login/event-catalogue/AIS_EVENT_TRANSITION_APPLIED';
 import { AccountStateEngineOutput, TxMAEgressEvent, TxMAEgressInterventionEventName } from '../data-types/interfaces';
 import logger from '../commons/logger';
 import { getCurrentTimestamp } from '../commons/get-current-timestamp';
@@ -14,7 +15,10 @@ import {
 import { addMetric } from '../commons/metrics';
 import { transitionConfig } from './account-states/config';
 import { AisEventIgnoredStaleBasicExtensions, AisEventIgnoredStaleExtensions } from '../events/ais-event-ignored-stale';
-import { InterventionEventMessage } from '../contracts/intervention-events';
+import { InterventionEventMessage, TicfAccountIntervention } from '../contracts/intervention-events';
+
+type BulkOperationInput = NonNullable<TicfAccountIntervention['extensions']['bulk_operation']>;
+type SubjectGroupInput = NonNullable<TicfAccountIntervention['extensions']['subject_groups']>[number];
 
 /**
  * Function that sends Audit Events to the TxMA Egress queue.
@@ -116,8 +120,30 @@ function buildGroupingAttributes(
 
   const { bulk_operation, subject_groups } = txMAIngressEvent.extensions;
   return {
-    ...(bulk_operation !== undefined && { bulk_operation }),
-    ...(subject_groups !== undefined && { subject_groups }),
+    ...(bulk_operation !== undefined && { bulk_operation: normaliseBulkOperation(bulk_operation) }),
+    ...(subject_groups !== undefined && { subject_groups: subject_groups.map(normaliseSubjectGroup) }),
+  };
+}
+
+function normaliseBulkOperation({ count_type, id, unique_account_count }: BulkOperationInput): BulkOperation {
+  return {
+    ...(count_type !== undefined && { count_type }),
+    ...(id !== undefined && { id }),
+    ...(unique_account_count !== undefined && { unique_account_count }),
+  };
+}
+
+function normaliseSubjectGroup({
+  count_type,
+  provider_id,
+  unique_account_count,
+  uri,
+}: SubjectGroupInput): SubjectGroup {
+  return {
+    ...(count_type !== undefined && { count_type }),
+    ...(provider_id !== undefined && { provider_id }),
+    ...(unique_account_count !== undefined && { unique_account_count }),
+    ...(uri !== undefined && { uri }),
   };
 }
 

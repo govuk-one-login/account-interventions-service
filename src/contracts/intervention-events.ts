@@ -17,18 +17,22 @@ const baseInterventionMessageSchema = z.object({
 // Shared by subject_groups and bulk_operation in the event catalogue
 const countTypeSchema = z.enum(['actual', 'estimate', 'forecast']);
 
-const bulkOperationSchema = z.object({
-  count_type: countTypeSchema,
-  id: z.string(),
-  unique_account_count: z.number().int(),
-});
+const bulkOperationSchema = z
+  .object({
+    count_type: countTypeSchema,
+    id: z.string(),
+    unique_account_count: z.number().int(),
+  })
+  .partial();
 
-const subjectGroupSchema = z.object({
-  count_type: countTypeSchema,
-  provider_id: z.string(),
-  unique_account_count: z.number().int(),
-  uri: z.url(),
-});
+const subjectGroupSchema = z
+  .object({
+    count_type: countTypeSchema,
+    provider_id: z.string(),
+    unique_account_count: z.number().int(),
+    uri: z.url(),
+  })
+  .partial();
 
 const ticfAccountInterventionSchema = baseInterventionMessageSchema.safeExtend({
   event_name: z.literal(TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION),

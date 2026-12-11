@@ -790,6 +790,29 @@ describe('send-audit-events', () => {
         trigger_event_id: '123',
       });
     });
+
+    it('omits undefined grouping properties while preserving supplied values', async () => {
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        {
+          ...ingressInterventionEvent,
+          extensions: {
+            ...ingressInterventionEvent.extensions,
+            bulk_operation: { id: bulkOperation.id },
+            subject_groups: [{ uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e' }],
+          },
+        },
+        testSqsClient,
+        testQueueUrl,
+        suspendedStateOutput,
+      );
+
+      expect(sentExtensions()).toMatchObject({
+        bulk_operation: { id: bulkOperation.id },
+        subject_groups: [{ uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e' }],
+      });
+    });
   });
 
   it('should successfully send the audit event and return a response when an the account is unsuspended', async () => {

@@ -41,7 +41,7 @@ describe('validateEventAgainstSchema', () => {
     vi.useFakeTimers();
     vi.setSystemTime(FIXED_TIME_MS);
     timestamp = getCurrentTimestamp();
-  })
+  });
 
   afterEach(() => {
     vi.clearAllMocks();
@@ -146,12 +146,28 @@ describe('validateEventAgainstSchema', () => {
     });
 
     it.each([
+      ['a missing uri', [{ count_type: 'estimate', provider_id: 'account.gov.uk', unique_account_count: 800 }]],
+      [
+        'a missing provider_id',
+        [
+          {
+            count_type: 'estimate',
+            unique_account_count: 800,
+            uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e',
+          },
+        ],
+      ],
+    ])('accepts subject groups with %s', (_description, subjectGroups) => {
+      const result = validateEventAgainstSchema(buildTicfEvent(subjectGroups));
+
+      expect(result).toMatchObject({ extensions: { subject_groups: subjectGroups } });
+    });
+
+    it.each([
       ['an unknown count_type', [{ ...validSubjectGroups[0], count_type: 'guess' }]],
       ['a non-integer unique_account_count', [{ ...validSubjectGroups[0], unique_account_count: 1.5 }]],
       ['a string unique_account_count', [{ ...validSubjectGroups[0], unique_account_count: '800' }]],
-      ['a missing uri', [{ count_type: 'estimate', provider_id: 'account.gov.uk', unique_account_count: 800 }]],
       ['a uri that is not a uri', [{ ...validSubjectGroups[0], uri: 'not a uri' }]],
-      ['a missing provider_id', [{ ...validSubjectGroups[0], provider_id: undefined }]],
       ['subject groups that are not an array', validSubjectGroups[0]],
     ])('rejects the event for %s', (_description, subjectGroups) => {
       expect(() => {
@@ -197,12 +213,19 @@ describe('validateEventAgainstSchema', () => {
     });
 
     it.each([
+      ['a missing id', { count_type: 'estimate', unique_account_count: 500 }],
+      ['a missing count_type', { id: validBulkOperation.id, unique_account_count: 500 }],
+    ])('accepts bulk operations with %s', (_description, bulkOperation) => {
+      const result = validateEventAgainstSchema(buildTicfEvent(bulkOperation));
+
+      expect(result).toMatchObject({ extensions: { bulk_operation: bulkOperation } });
+    });
+
+    it.each([
       ['an unknown count_type', { ...validBulkOperation, count_type: 'guess' }],
       ['a non-integer unique_account_count', { ...validBulkOperation, unique_account_count: 1.5 }],
       ['a string unique_account_count', { ...validBulkOperation, unique_account_count: '500' }],
       ['a numeric id', { ...validBulkOperation, id: 123 }],
-      ['a missing id', { count_type: 'estimate', unique_account_count: 500 }],
-      ['a missing count_type', { id: validBulkOperation.id, unique_account_count: 500 }],
       ['a bulk operation that is an array', [validBulkOperation]],
     ])('rejects the event for %s', (_description, bulkOperation) => {
       expect(() => {
@@ -331,11 +354,18 @@ describe('validateEventAgainstSchema', () => {
       );
     }).rejects.toThrow(new ValidationError('Event received predates last applied event for this user.'));
     expect(addMetric).toHaveBeenCalledWith(MetricNames.INTERVENTION_EVENT_STALE);
-    expect(sendAuditEvent).toHaveBeenCalledWith('AIS_EVENT_IGNORED_STALE', 'FRAUD_SUSPEND_ACCOUNT', staleEvent, mockSqsClient, mockQueueUrl, {
-      stateResult: { blocked: false, reproveIdentity: false, resetPassword: false, suspended: false },
-      interventionName: 'AIS_NO_INTERVENTION',
-      nextAllowableInterventions: ['01', '03', '04', '05', '06'],
-    });
+    expect(sendAuditEvent).toHaveBeenCalledWith(
+      'AIS_EVENT_IGNORED_STALE',
+      'FRAUD_SUSPEND_ACCOUNT',
+      staleEvent,
+      mockSqsClient,
+      mockQueueUrl,
+      {
+        stateResult: { blocked: false, reproveIdentity: false, resetPassword: false, suspended: false },
+        interventionName: 'AIS_NO_INTERVENTION',
+        nextAllowableInterventions: ['01', '03', '04', '05', '06'],
+      },
+    );
   });
 
   it('should not throw if event is not stale', async () => {
@@ -425,9 +455,9 @@ describe('validateEventAgainstSchema', () => {
         },
       },
     };
-    await expect(validateEventIsNotInFuture(EventsEnum.FRAUD_SUSPEND_ACCOUNT, eventNotInTheFuture, mockSqsClient, mockQueueUrl)).resolves.toEqual(
-      undefined,
-    );
+    await expect(
+      validateEventIsNotInFuture(EventsEnum.FRAUD_SUSPEND_ACCOUNT, eventNotInTheFuture, mockSqsClient, mockQueueUrl),
+    ).resolves.toEqual(undefined);
     expect(addMetric).not.toHaveBeenCalled();
     expect(sendAuditEvent).not.toHaveBeenCalled();
   });
