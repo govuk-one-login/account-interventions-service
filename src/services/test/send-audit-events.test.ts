@@ -335,6 +335,133 @@ describe('send-audit-events', () => {
     expect(sqsMock).toHaveReceivedCommandWith(SendMessageCommand, sqsCommandInputForBlockIntervention);
   });
 
+  describe('subject_groups passthrough', () => {
+    const subjectGroups = [
+      {
+        count_type: 'estimate' as const,
+        provider_id: 'account.gov.uk',
+        unique_account_count: 800,
+        uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e',
+      },
+    ];
+    const eventWithSubjectGroups = {
+      ...ingressInterventionEvent,
+      extensions: { ...ingressInterventionEvent.extensions, subject_groups: subjectGroups },
+    };
+    const sentExtensions = (): Record<string, unknown> => {
+      const input = sqsMock.commandCalls(SendMessageCommand)[0]?.args[0].input;
+      const body = JSON.parse(input?.MessageBody ?? '{}') as { extensions: Record<string, unknown> };
+      return body.extensions;
+    };
+
+    it('passes subject_groups through when a state engine output is present', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        eventWithSubjectGroups,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [Codes.C01],
+          interventionName: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: false },
+        },
+      );
+      expect(sentExtensions()).toHaveProperty('subject_groups', subjectGroups);
+    });
+
+    it('passes subject_groups through when there is no state engine output', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        eventWithSubjectGroups,
+        testSqsClient,
+        testQueueUrl,
+      );
+      expect(sentExtensions()).toHaveProperty('subject_groups', subjectGroups);
+    });
+
+    it('passes bulk_operation through, and omits it when absent', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      const bulkOperation = { count_type: 'actual' as const, id: 'bulk-1', unique_account_count: 5 };
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        {
+          ...ingressInterventionEvent,
+          extensions: { ...ingressInterventionEvent.extensions, bulk_operation: bulkOperation },
+        },
+        testSqsClient,
+        testQueueUrl,
+      );
+      expect(sentExtensions()).toHaveProperty('bulk_operation', bulkOperation);
+      sqsMock.resetHistory();
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressInterventionEvent,
+        testSqsClient,
+        testQueueUrl,
+      );
+      expect(sentExtensions()).not.toHaveProperty('bulk_operation');
+    });
+
+    it('omits subject_groups and bulk_operation for egress events other than AIS_EVENT_TRANSITION_APPLIED', async () => {
+      const eventWithBoth = {
+        ...eventWithSubjectGroups,
+        extensions: {
+          ...eventWithSubjectGroups.extensions,
+          bulk_operation: { count_type: 'actual' as const, id: 'bulk-1', unique_account_count: 5 },
+        },
+      };
+      const stateOutput = {
+        nextAllowableInterventions: [Codes.C01],
+        interventionName: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+        stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: false },
+      };
+      for (const egressEventName of [
+        'AIS_EVENT_TRANSITION_IGNORED',
+        'AIS_EVENT_IGNORED_STALE',
+        'AIS_EVENT_IGNORED_IN_FUTURE',
+        'AIS_EVENT_IGNORED_ACCOUNT_DELETED',
+      ] as const) {
+        for (const output of [stateOutput, undefined]) {
+          sqsMock.reset();
+          sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+          await sendAuditEvent(
+            egressEventName,
+            EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+            eventWithBoth,
+            testSqsClient,
+            testQueueUrl,
+            output,
+          );
+          expect(sentExtensions()).not.toHaveProperty('subject_groups');
+          expect(sentExtensions()).not.toHaveProperty('bulk_operation');
+        }
+      }
+    });
+
+    it('omits subject_groups when not present on the ingress event', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        ingressInterventionEvent,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [Codes.C01],
+          interventionName: AISInterventionTypes.AIS_ACCOUNT_SUSPENDED,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: false },
+        },
+      );
+      expect(sentExtensions()).not.toHaveProperty('subject_groups');
+    });
+  });
+
   it('if SQS call fails, it should log the error and return', async () => {
     sqsMock.on(SendMessageCommand).rejects('SomeSQSError');
     const response = await sendAuditEvent(

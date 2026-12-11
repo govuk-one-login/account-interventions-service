@@ -82,6 +82,7 @@ function buildExtensions(
       trigger_event_id: txMAIngressEvent.event_id,
       ...(txMAIngressEvent.event_name === TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION &&
         txMAIngressEvent.extensions.intervention),
+      ...buildBulkData(txMAIngressEvent, egressEventName),
       description: userLedActionList.includes(ingressEventName)
         ? 'USER_LED_ACTION'
         : stateEngineOutput.interventionName,
@@ -96,6 +97,27 @@ function buildExtensions(
     trigger_event_id: txMAIngressEvent.event_id,
     ...(txMAIngressEvent.event_name === TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION &&
       txMAIngressEvent.extensions.intervention),
+    ...buildBulkData(txMAIngressEvent, egressEventName),
+  };
+}
+
+/**
+ * Passes bulk_operation and subject_groups through from a TICF_ACCOUNT_INTERVENTION event, only when present
+ * and only for AIS_EVENT_TRANSITION_APPLIED (other egress schemas do not declare these fields)
+ * @param txMAIngressEvent - Original event received from TxMA
+ * @param egressEventName - The name of the TxMA event name
+ * @returns - an object containing whichever of the fields are present
+ */
+function buildBulkData(
+  txMAIngressEvent: InterventionEventMessage,
+  egressEventName: TxMAEgressInterventionEventName,
+): Pick<AisEventIgnoredStaleBasicExtensions, 'bulk_operation' | 'subject_groups'> {
+  if (egressEventName !== 'AIS_EVENT_TRANSITION_APPLIED') return {};
+  if (txMAIngressEvent.event_name !== TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION) return {};
+  const { bulk_operation, subject_groups } = txMAIngressEvent.extensions;
+  return {
+    ...(bulk_operation && { bulk_operation }),
+    ...(subject_groups && { subject_groups }),
   };
 }
 

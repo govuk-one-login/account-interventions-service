@@ -95,6 +95,53 @@ describe('validateEventAgainstSchema', () => {
     });
   });
 
+  it('Retains partial subject_groups items on a TICF_ACCOUNT_INTERVENTION event', () => {
+    const subjectGroups = [{ provider_id: 'account.gov.uk' }, { count_type: 'estimate', unique_account_count: 3 }];
+    const TxMAEvent = {
+      event_timestamp_ms: timestamp.milliseconds - 5000,
+      component_id: 'AUTH',
+      timestamp: timestamp.seconds - 5,
+      user: { user_id: 'abc' },
+      event_name: TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION,
+      event_id: '123',
+      extensions: {
+        intervention: { intervention_code: '01', intervention_reason: 'reason' },
+        subject_groups: subjectGroups,
+      },
+    };
+    const result = validateEventAgainstSchema(TxMAEvent);
+    expect(result).toHaveProperty('extensions.subject_groups', subjectGroups);
+    expect(addMetric).not.toHaveBeenCalledWith('INVALID_EVENT_RECEIVED_EVENT_CATALOGUE', undefined, undefined, {
+      EVENT_NAME: 'TICF_ACCOUNT_INTERVENTION',
+    });
+  });
+
+  it('Retains bulk_operation and subject_groups on a raw TICF_ACCOUNT_INTERVENTION event', () => {
+    const bulkOperation = { count_type: 'actual', id: 'bulk-123', unique_account_count: 42 };
+    const subjectGroups = [
+      { count_type: 'estimate', provider_id: 'account.gov.uk', unique_account_count: 800, uri: 'https://example.com' },
+    ];
+    const TxMAEvent = {
+      event_timestamp_ms: timestamp.milliseconds - 5000,
+      component_id: 'AUTH',
+      timestamp: timestamp.seconds - 5,
+      user: { user_id: 'abc' },
+      event_name: TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION,
+      event_id: '123',
+      extensions: {
+        intervention: { intervention_code: '01', intervention_reason: 'reason' },
+        bulk_operation: bulkOperation,
+        subject_groups: subjectGroups,
+      },
+    };
+    const result = validateEventAgainstSchema(TxMAEvent);
+    expect(result).toHaveProperty('extensions.bulk_operation', bulkOperation);
+    expect(result).toHaveProperty('extensions.subject_groups', subjectGroups);
+    expect(addMetric).not.toHaveBeenCalledWith('INVALID_EVENT_RECEIVED_EVENT_CATALOGUE', undefined, undefined, {
+      EVENT_NAME: 'TICF_ACCOUNT_INTERVENTION',
+    });
+  });
+
   it('Send metric for event that fails event catalogue validation', () => {
     const TxMAEvent = {
       event_timestamp_ms: timestamp.milliseconds - 5000,
