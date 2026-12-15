@@ -1,4 +1,4 @@
-import { InterventionStateEnum } from '@govuk-one-login/event-catalogue/AIS_EVENT_TRANSITION_APPLIED';
+import { BulkOperation, InterventionStateEnum, SubjectGroup } from '@govuk-one-login/event-catalogue/AIS_EVENT_TRANSITION_APPLIED';
 
 /**
  * AIS Event Ignored Stale
@@ -42,6 +42,8 @@ export interface AisEventIgnoredStaleBasicExtensions {
   trigger_event_id: string | undefined;
   trigger_event: string;
   intervention_code?: string;
+  bulk_operation?: BulkOperation;
+  subject_groups?: SubjectGroup[];
 }
 /**
  * This interface was referenced by `AIS_EVENT_TRANSITION_APPLIED`'s JSON-Schema
