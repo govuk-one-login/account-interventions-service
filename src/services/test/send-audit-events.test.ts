@@ -341,7 +341,7 @@ describe('send-audit-events', () => {
         count_type: 'estimate' as const,
         provider_id: 'account.gov.uk',
         unique_account_count: 800,
-        uri: 'urn:fdc:account.gov.uk:2022:78e6b045-0bda-4818-80b2-579d2bd2292e',
+        uri: 'urn:fdc:account.gov.uk:2022:GROUP:OL-GROUP-123',
       },
     ];
     const eventWithSubjectGroups = {
@@ -442,6 +442,65 @@ describe('send-audit-events', () => {
           expect(sentExtensions()).not.toHaveProperty('bulk_operation');
         }
       }
+    });
+
+    it('passes multiple subject_groups through unchanged and in order', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      const multiple = [
+        ...subjectGroups,
+        { count_type: 'actual' as const, provider_id: 'account.gov.uk', unique_account_count: 200, uri: 'urn:two' },
+        { provider_id: 'partial-only' },
+      ];
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        { ...eventWithSubjectGroups, extensions: { ...eventWithSubjectGroups.extensions, subject_groups: multiple } },
+        testSqsClient,
+        testQueueUrl,
+      );
+      expect(sentExtensions()).toHaveProperty('subject_groups', multiple);
+    });
+
+    it('passes an empty subject_groups array through', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        { ...eventWithSubjectGroups, extensions: { ...eventWithSubjectGroups.extensions, subject_groups: [] } },
+        testSqsClient,
+        testQueueUrl,
+      );
+      expect(sentExtensions()).toHaveProperty('subject_groups', []);
+    });
+
+    it('omits subject_groups when the ingress event is not a TICF_ACCOUNT_INTERVENTION', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.AUTH_PASSWORD_RESET_SUCCESSFUL,
+        ingressUserActionEvent,
+        testSqsClient,
+        testQueueUrl,
+        {
+          nextAllowableInterventions: [Codes.C01],
+          interventionName: AISInterventionTypes.AIS_FORCED_USER_PASSWORD_RESET,
+          stateResult: { blocked: false, suspended: true, reproveIdentity: false, resetPassword: true },
+        },
+      );
+      expect(sentExtensions()).not.toHaveProperty('subject_groups');
+    });
+
+    it('does not mutate the ingress subject_groups', async () => {
+      sqsMock.on(SendMessageCommand).resolves({ $metadata: { httpStatusCode: 200 } });
+      const snapshot = structuredClone(eventWithSubjectGroups);
+      await sendAuditEvent(
+        'AIS_EVENT_TRANSITION_APPLIED',
+        EventsEnum.FRAUD_SUSPEND_ACCOUNT,
+        eventWithSubjectGroups,
+        testSqsClient,
+        testQueueUrl,
+      );
+      expect(eventWithSubjectGroups).toEqual(snapshot);
     });
 
     it('omits subject_groups when not present on the ingress event', async () => {

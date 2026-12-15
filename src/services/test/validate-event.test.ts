@@ -142,6 +142,64 @@ describe('validateEventAgainstSchema', () => {
     });
   });
 
+  describe('subject_groups schema validation', () => {
+    const buildTicfEvent = (subjectGroups?: unknown) => ({
+      event_timestamp_ms: timestamp.milliseconds - 5000,
+      component_id: 'AUTH',
+      timestamp: timestamp.seconds - 5,
+      user: { user_id: 'abc' },
+      event_name: TriggerEventsEnum.TICF_ACCOUNT_INTERVENTION,
+      event_id: '123',
+      extensions: {
+        intervention: { intervention_code: '01', intervention_reason: 'reason' },
+        ...(subjectGroups !== undefined && { subject_groups: subjectGroups }),
+      },
+    });
+
+    it('accepts an event with no subject_groups and does not add the key', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent());
+      expect(result).not.toHaveProperty('extensions.subject_groups');
+    });
+
+    it('retains an empty subject_groups array', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent([]));
+      expect(result).toHaveProperty('extensions.subject_groups', []);
+    });
+
+    it('retains multiple subject_groups items in order', () => {
+      const subjectGroups = [
+        { count_type: 'estimate', provider_id: 'account.gov.uk', unique_account_count: 800, uri: 'urn:one' },
+        { count_type: 'actual', provider_id: 'account.gov.uk', unique_account_count: 200, uri: 'urn:two' },
+        { count_type: 'forecast' },
+      ];
+      const result = validateEventAgainstSchema(buildTicfEvent(subjectGroups));
+      expect(result).toHaveProperty('extensions.subject_groups', subjectGroups);
+    });
+
+    it('retains an empty subject group item', () => {
+      const result = validateEventAgainstSchema(buildTicfEvent([{}]));
+      expect(result).toHaveProperty('extensions.subject_groups', [{}]);
+    });
+
+    it.each([
+      ['subject_groups is not an array', { count_type: 'estimate' }],
+      ['subject_groups is null', null],
+      ['subject_groups is a string', 'urn:fdc:account.gov.uk'],
+      ['an item is not an object', ['not-an-object']],
+      ['an item is null', [null]],
+      ['count_type is not a valid value', [{ count_type: 'guess' }]],
+      ['count_type is not a string', [{ count_type: 1 }]],
+      ['provider_id is not a string', [{ provider_id: 123 }]],
+      ['unique_account_count is a string', [{ unique_account_count: '800' }]],
+      ['unique_account_count is not an integer', [{ unique_account_count: 1.5 }]],
+      ['uri is not a string', [{ uri: 123 }]],
+      ['an optional field is explicitly undefined', [{ uri: undefined }]],
+    ])('throws a ValidationError when %s', (_description, subjectGroups) => {
+      expect(() => validateEventAgainstSchema(buildTicfEvent(subjectGroups))).toThrow(ValidationError);
+      expect(addMetric).toHaveBeenCalledWith(MetricNames.INVALID_EVENT_RECEIVED);
+    });
+  });
+
   it('Send metric for event that fails event catalogue validation', () => {
     const TxMAEvent = {
       event_timestamp_ms: timestamp.milliseconds - 5000,
