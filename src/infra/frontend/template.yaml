@@ -323,13 +323,6 @@ Resources:
         - Key: Name
           Value: !Sub '/aws/lambda/${AWS::StackName}-FrontendFunction'
 
-  FrontendFunctionLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref FrontendFunctionLogGroup
-      FilterPattern: '{$.message != "Sensitive info*"}'
-
   FrontendApiGatewayPermission:
     Type: AWS::Lambda::Permission
     Condition: IsGatewayEnabled
@@ -428,14 +421,6 @@ Resources:
           Value: !Ref SourceTagValue
         - Key: Name
           Value: !Sub '/aws/apigateway/${AWS::StackName}-FrontendApi/${ApiStageName}'
-
-  FrontendApiLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsGatewayEnabled
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref FrontendApiAccessLogGroup
-      FilterPattern: ''
 
   ### Encryption Keys ###
 
