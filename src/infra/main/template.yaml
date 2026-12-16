@@ -38,10 +38,6 @@ Parameters:
     Description: The ARN of the permissions boundary to apply when creating IAM roles
     Type: String
     Default: none
-  CSLSSubscriptionEndpointArn:
-    Type: String
-    Description: CSLS Subscription endpoint
-    Default: 'arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython-2'
   CodeSigningConfigArn:
     Description: Asserts that lambdas are signed when deployed.
     Type: String
@@ -444,13 +440,6 @@ Resources:
         - Key: Name
           Value: !Sub '/aws/lambda/${AWS::StackName}-InterventionsProcessorFunction'
 
-  InterventionsProcessorFunctionLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref InterventionsProcessorFunctionLogGroup
-      FilterPattern: '{$.message != "Sensitive info*"}'
-
   InterventionsProcessorLambdaErrorMetricFilter:
     Type: AWS::Logs::MetricFilter
     Properties:
@@ -833,13 +822,6 @@ Resources:
           Value: !Ref SourceTagValue
         - Key: Name
           Value: !Sub '/aws/lambda/${AccountDeletionProcessorFunction}'
-
-  AccountDeletionProcessorFunctionLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref AccountDeletionProcessorFunctionLogGroup
-      FilterPattern: '{$.message != "Sensitive info*"}'
 
   AccountDeletionEventQueue:
     Type: AWS::SQS::Queue
@@ -1458,13 +1440,6 @@ Resources:
         - Key: Name
           Value: !Sub '/aws/lambda/${StatusRetrieverFunction}'
 
-  StatusRetrieverFunctionLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref StatusRetrieverFunctionLogGroup
-      FilterPattern: '{$.message != "Sensitive info*"}'
-
   ### Invoke API Gateway ###
   InvokePrivateAPIGatewayFunction:
     Condition: IsInternal
@@ -1809,13 +1784,6 @@ Resources:
         - Key: Name
           Value: !Sub '/aws/apigateway/${PrivateRestApi}/${ApiStageName}'
 
-  PrivateAPIGatewayLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref PrivateAPIGatewayAccessLogGroup
-      FilterPattern: ''
-
   PrivateGatewayStatusRetrieverFunctionPermission:
     DependsOn: StatusRetrieverFunctionAliaslive
     Type: AWS::Lambda::Permission
@@ -1934,13 +1902,6 @@ Resources:
           Value: !Ref SourceTagValue
         - Key: Name
           Value: !Sub '/aws/apigateway/${PrivateApi}/main'
-
-  PrivateAPIMainGatewayLogsSubscriptionFilterCSLS:
-    Type: AWS::Logs::SubscriptionFilter
-    Properties:
-      DestinationArn: !Ref CSLSSubscriptionEndpointArn
-      LogGroupName: !Ref PrivateAPIMainGatewayAccessLogGroup
-      FilterPattern: ''
 
   PrivateMainGatewayStatusRetrieverFunctionPermission:
     DependsOn: StatusRetrieverFunctionAliaslive
