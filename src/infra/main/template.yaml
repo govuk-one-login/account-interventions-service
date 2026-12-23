@@ -127,6 +127,7 @@ Mappings:
         - vpc-01debca89956c83c8 # Authentication Staging Spoke VPC ID
         - vpc-039e664a2b3abb03e # IPV Core Staging VPC ID
         - vpc-068b8f80c6182d7cf # AMC Staging VPC ID
+        - vpc-TODO # New AMC Staging VPC ID
         - vpc-04163263e42ae55ee # One Login Home Staging VPC ID
         - vpc-0559baa2e6be2630e # Account Interventions Service Staging VPC ID
       UniqueVPCEndpointIDs:
@@ -136,6 +137,7 @@ Mappings:
         - vpce-07078f5f005fe5efc # Auth New Staging VPC Endpoint ID
         - vpce-0aab67b5e9cd2577f # Auth New Staging Spoke VPC execute Api Endpoint ID
         - vpce-04ae8d53b32b38278 # AMC Staging VPC Endpoint ID
+        - vpce-TODO # New AMC Staging VPC Endpoint ID
         - vpce-0c9ce65be09f99db7 # One Login Home Staging VPC Endpoint ID
         - vpce-00ff7f43d4dc00478 # Account Interventions Service Staging VPC Endpoint ID
       DynatraceSecretArn: arn:aws:secretsmanager:eu-west-2:216552277552:secret:DynatraceNonProductionVariables # pragma: allowlist secret
@@ -152,6 +154,7 @@ Mappings:
         - vpc-048c9133a5998efe7 # One Login Home Integration VPC ID
         - vpc-0a9e773e1f32b6697 # IPV Core Integration VPC ID
         - vpc-0037692c1a2a42713 # AMC Integration VPC ID
+        - vpc-TODO # New AMC Integration VPC ID
         - vpc-0a2fab40be7673c7e # Account Interventions Service Integration VPC ID
       UniqueVPCEndpointIDs:
         - vpce-068df58b11adba0c7 # Auth Old Integration VPC Endpoint ID
@@ -160,6 +163,7 @@ Mappings:
         - vpce-0df10df14d851e1c9 # Auth New Integration VPC Endpoint ID
         - vpce-0e144f15d852fc3f8 # Auth New Integration Spoke VPC execute Api Endpoint ID
         - vpce-0553cfc8fc1aeb970 # AMC Integration VPC Endpoint ID
+        - vpce-TODO # New AMC Integration VPC Endpoint ID
         - vpce-0e594accb3d775457 # One Login Home Integration VPC Endpoint ID
         - vpce-00ba75cffce051aee # Account Interventions Service Integration VPC Endpoint ID
       DynatraceSecretArn: arn:aws:secretsmanager:eu-west-2:216552277552:secret:DynatraceNonProductionVariables # pragma: allowlist secret
@@ -176,6 +180,7 @@ Mappings:
         - vpc-0c94e753d20410154 # One Login Home Production VPC ID
         - vpc-0274d75007239691f # IPV Core Production VPC ID
         - vpc-0548570d4b44ad3a7 # AMC Production VPC ID
+        - vpc-TODO # New AMC Production VPC ID
         - vpc-072d79f1cb81bc485 # Account Interventions Service Production VPC ID
       UniqueVPCEndpointIDs:
         - vpce-0e7b281bd24fbd378 # Auth Old Production VPC Endpoint ID
@@ -184,6 +189,7 @@ Mappings:
         - vpce-0db136878c87bf2d0 # Auth New Production VPC Endpoint ID
         - vpce-00404668c833acab8 # Auth New Production Spoke VPC execute Api Endpoint ID
         - vpce-0d6fa47d5c9ae876d # AMC Production VPC Endpoint ID
+        - vpce-TODO # New AMC Production VPC Endpoint ID
         - vpce-0d7972874707185a0 # One Login Home Production VPC Endpoint ID
         - vpce-0740a19e3e32ca551 # Account Interventions Service Production VPC Endpoint ID
       DynatraceSecretArn: arn:aws:secretsmanager:eu-west-2:216552277552:secret:DynatraceProductionVariables # pragma: allowlist secret
